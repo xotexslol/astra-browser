@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Заметки — Astra</title>
+  <link rel="stylesheet" href="css/astra.css">
+  <style>
+    html, body { overflow: hidden; height: 100%; }
+    .notes-wrap { height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 14px 14px 16px; }
+    .notes-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .notes-head b { font-size: 12px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--text-faint); font-weight: 700; }
+    .notes-head span { font-size: 11px; color: var(--text-faint); }
+    #notesInput {
+      flex: 1; width: 100%; resize: none; outline: none;
+      padding: 12px 14px; border-radius: var(--radius-sm);
+      border: 1px solid var(--brd); background: rgba(10, 10, 18, 0.46);
+      color: var(--text); font-size: 13.5px; line-height: 1.55;
+      transition: border-color 0.3s var(--ease), box-shadow 0.3s var(--ease);
+    }
+    #notesInput::placeholder { color: var(--text-faint); }
+    #notesInput:focus { border-color: rgba(var(--accent-rgb), 0.55); box-shadow: 0 0 0 3px var(--accent-soft); }
+  </style>
+</head>
+<body>
+  <div class="notes-wrap">
+    <div class="notes-head">
+      <b>Заметки</b>
+      <span id="notesState">сохранено</span>
+    </div>
+    <textarea id="notesInput" spellcheck="false" placeholder="Пишите здесь — заметка сохранится автоматически…"></textarea>
+  </div>
+  <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+  <script src="js/bridge.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var input = document.getElementById('notesInput');
+      var st = document.getElementById('notesState');
+      var timer = 0;
+
+      window.Astra.getSettings().then(function (s) {
+        if (s && typeof s.notesText === 'string' && document.activeElement !== input) input.value = s.notesText;
+        if (s) window.AstraUI.applySettingsToDom(s);
+      }).catch(function () {});
+
+      input.addEventListener('input', function () {
+        st.textContent = '…';
+        clearTimeout(timer);
+        timer = setTimeout(function () {
+          window.Astra.setSettings({ notesText: input.value }).then(function () {
+            st.textContent = 'сохранено';
+          }).catch(function () {
+            st.textContent = 'ошибка сохранения';
+          });
+        }, 500);
+      });
+
+      window.AstraOnSettings = function (s) {
+        if (s && typeof s.notesText === 'string' && document.activeElement !== input) input.value = s.notesText;
+      };
+    })();
+  </script>
+</body>
+</html>

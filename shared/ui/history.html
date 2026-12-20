@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>История — Astra</title>
+  <link rel="stylesheet" href="css/astra.css">
+  <link rel="stylesheet" href="css/pages.css">
+</head>
+<body>
+  <div class="pg">
+    <header class="pg-head">
+      <div class="pg-title">
+        <span class="badge"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6a7 7 0 1 1 7 7 6.94 6.94 0 0 1-4.94-2.06l-1.42 1.42A8.95 8.95 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8z"/></svg></span>
+        <div>
+          <h1>История</h1>
+          <p id="histSub">Загрузка…</p>
+        </div>
+      </div>
+      <button class="btn sm" id="btnHome" type="button">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+        Новая вкладка
+      </button>
+      <button class="btn sm danger" id="btnClear" type="button">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6zm3.46-8.12 1.41-1.41L12 10.59l1.12-1.12 1.41 1.41L13.41 12l1.12 1.12-1.41 1.41L12 13.41l-1.12 1.12-1.42-1.41L10.59 12zM15.5 4l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+        <span>Очистить</span>
+      </button>
+    </header>
+
+    <div class="search-row">
+      <input class="input" id="histSearch" type="text" placeholder="Поиск по истории…" spellcheck="false" autocomplete="off">
+    </div>
+
+    <div id="histBody"></div>
+  </div>
+
+  <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+  <script src="js/bridge.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/history.js"></script>
+</body>
+</html>

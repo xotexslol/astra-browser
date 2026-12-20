@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Просмотр кода — Astra</title>
+  <link rel="stylesheet" href="css/astra.css">
+  <style>
+    html, body { overflow: hidden; height: 100%; }
+    .code-page { display: flex; flex-direction: column; height: 100%; }
+
+    .code-head {
+      flex: none; display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+      padding: 10px 16px; border-bottom: 1px solid var(--brd);
+      background: rgba(14, 12, 24, 0.72);
+      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    }
+    .code-meta { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 260px; }
+    .code-badge {
+      flex: none; height: 26px; padding: 0 10px; border-radius: 8px;
+      display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; letter-spacing: 0.8px;
+      color: #fff; background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.9), rgba(var(--accent-rgb), 0.55));
+      box-shadow: 0 4px 14px -6px var(--accent-glow);
+    }
+    .code-titles { min-width: 0; }
+    .code-titles b { display: block; font-size: 13.5px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .code-titles span { display: block; font-size: 11.5px; color: var(--text-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .code-tools { display: flex; align-items: center; gap: 8px; flex: none; }
+    .code-search { display: flex; align-items: center; height: 34px; border-radius: 10px; border: 1px solid var(--brd); background: rgba(10, 10, 18, 0.55); overflow: hidden; }
+    .code-search:focus-within { border-color: rgba(var(--accent-rgb), 0.55); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .code-search input {
+      width: 170px; height: 100%; border: none; outline: none; background: transparent;
+      padding: 0 10px; color: var(--text); font-size: 12.5px;
+    }
+    .code-search input::placeholder { color: var(--text-faint); }
+    .code-search button {
+      height: 100%; padding: 0 11px; border: none; border-left: 1px solid var(--brd);
+      background: rgba(var(--accent-rgb), 0.14); color: var(--text); font-size: 12px; font-weight: 600;
+      transition: background 0.25s var(--ease);
+    }
+    .code-search button:hover { background: rgba(var(--accent-rgb), 0.3); }
+    .code-stat { font-size: 11.5px; color: var(--text-faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .code-tools .btn.sm { height: 34px; }
+
+    .code-body {
+      flex: 1; min-height: 0; display: flex; overflow: auto;
+      background: #0c0b14;
+      font-family: "Cascadia Code", "Consolas", "JetBrains Mono", "Courier New", monospace;
+      font-size: 12.5px; line-height: 1.58;
+    }
+    .gutter, .code {
+      margin: 0; padding: 14px 0; font: inherit; tab-size: 2; -moz-tab-size: 2;
+    }
+    .gutter {
+      position: sticky; left: 0; z-index: 1; flex: none;
+      padding: 14px 12px 14px 14px; text-align: right; user-select: none;
+      color: rgba(236, 236, 242, 0.28);
+      background: #0c0b14; border-right: 1px solid rgba(255, 255, 255, 0.06);
+      display: flex; flex-direction: column; align-items: flex-end;
+    }
+    .gutter span { display: block; }
+    .code {
+      flex: 1; min-width: 0; padding: 14px 18px 14px 14px; color: #d7d7e6;
+      white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-all;
+    }
+    .code .tok-tag { color: #7dd3fc; }
+    .code .tok-name { color: #f472b6; }
+    .code .tok-attr { color: #fbbf24; }
+    .code .tok-str { color: #86efac; }
+    .code .tok-comment { color: #6b7280; font-style: italic; }
+    .code .tok-doctype { color: #a78bfa; }
+
+    .code-empty {
+      flex: 1; display: grid; place-items: center; padding: 40px 20px;
+      color: var(--text-dim); text-align: center; font-family: var(--font); font-size: 14px;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <div class="code-page">
+    <header class="code-head">
+      <div class="code-meta">
+        <span class="code-badge" id="codeBadge">HTML</span>
+        <div class="code-titles">
+          <b id="codeTitle">Просмотр кода</b>
+          <span id="codeUrl"></span>
+        </div>
+      </div>
+      <div class="code-tools">
+        <div class="code-search">
+          <input id="codeSearch" type="text" placeholder="Найти в коде (Ctrl+F)" spellcheck="false" autocomplete="off">
+          <button id="btnFind" type="button">Найти</button>
+        </div>
+        <span class="code-stat" id="codeStat"></span>
+        <button class="btn sm" id="btnCopy" type="button">Копировать</button>
+      </div>
+    </header>
+    <div class="code-body" id="codeBody">
+      <pre class="gutter" id="gutter"></pre>
+      <pre class="code" id="code"></pre>
+    </div>
+  </div>
+  <div id="astraToasts"></div>
+
+  <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+  <script src="js/bridge.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var UI = window.AstraUI;
+      var MAX_SOURCE = 1200000;
+      var HIGHLIGHT_LIMIT = 700000;
+      var CHUNK = 24000;
+      var rawText = '';
+      var renderToken = 0;
+      var bodyEl = document.getElementById('codeBody');
+      var gutterEl = document.getElementById('gutter');
+      var codeEl = document.getElementById('code');
+      var titleEl = document.getElementById('codeTitle');
+      var urlEl = document.getElementById('codeUrl');
+      var statEl = document.getElementById('codeStat');
+      var searchEl = document.getElementById('codeSearch');
+
+      function escapeHtml(s) {
+        return String(s === undefined || s === null ? '' : s)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      }
+
+      function highlight(src) {
+        var esc = escapeHtml(src);
+        esc = esc.replace(/(&lt;!--[\s\S]*?--&gt;)/g, '<span class="tok-comment">$1</span>');
+        esc = esc.replace(/(&lt;!DOCTYPE[^&]*?&gt;)/gi, '<span class="tok-doctype">$1</span>');
+        esc = esc.replace(/(&lt;\/?)([a-zA-Z][\w:-]*)([\s\S]*?)(\/?&gt;)/g, function (m, open, name, attrs, close) {
+          var a = attrs.replace(/([\w:-]+)(\s*=\s*)(&quot;[\s\S]*?&quot;|&#39;[\s\S]*?&#39;)/g,
+            '<span class="tok-attr">$1</span>$2<span class="tok-str">$3</span>');
+          return '<span class="tok-tag">' + open + '<span class="tok-name">' + name + '</span>' + a + close + '</span>';
+        });
+        return esc;
+      }
+
+      function renderEmpty() {
+        bodyEl.innerHTML = '';
+        var empty = document.createElement('div');
+        empty.className = 'code-empty';
+        empty.textContent = 'Исходный код недоступен. Откройте нужную страницу и нажмите Ctrl+U (или кнопку «Просмотр кода» в панели).';
+        bodyEl.appendChild(empty);
+        statEl.textContent = '';
+      }
+
+      function render(data) {
+        var token = ++renderToken;
+        var html = (data && typeof data.html === 'string') ? data.html : '';
+        var title = (data && data.title) ? String(data.title) : '';
+        var url = (data && data.url) ? String(data.url) : '';
+        titleEl.textContent = title ? ('Просмотр кода — ' + title) : 'Просмотр кода';
+        urlEl.textContent = url;
+        if (!html) { renderEmpty(); return; }
+        var truncated = false;
+        if (html.length > MAX_SOURCE) {
+          html = html.slice(0, MAX_SOURCE) + '\n\n<!-- Показаны первые ' + MAX_SOURCE + ' символов исходного кода -->';
+          truncated = true;
+        }
+        rawText = html;
+        var lines = html.split('\n').length;
+        var kb = Math.max(1, Math.round(html.length / 1024));
+        statEl.textContent = lines + ' строк · ' + kb + ' КБ' + (truncated ? ' · сокращено' : '');
+
+        // Нумерация строк: строим лёгкие элементы без подсветки
+        var frag = document.createDocumentFragment();
+        for (var i = 1; i <= lines; i++) {
+          var n = document.createElement('span');
+          n.textContent = i;
+          frag.appendChild(n);
+        }
+        gutterEl.textContent = '';
+        gutterEl.appendChild(frag);
+
+        if (html.length > HIGHLIGHT_LIMIT) {
+          // Слишком большой исходник: без подсветки, чтобы не подвешивать интерфейс
+          codeEl.textContent = html;
+          return;
+        }
+        codeEl.textContent = '';
+
+        // Подсветка порциями: между порциями отдаём поток событий браузеру
+        var pos = 0;
+        function step() {
+          if (token !== renderToken) return;
+          var end = Math.min(html.length, pos + CHUNK);
+          var slice = html.slice(pos, end);
+          // не разрываем сущности/теги посередине слова
+          if (end < html.length) {
+            var sp = slice.search(/[\s>]$|\n$/);
+            if (sp > 0) { slice = slice.slice(0, sp + 1); }
+          }
+          codeEl.insertAdjacentHTML('beforeend', highlight(slice));
+          pos += slice.length;
+          if (pos < html.length) {
+            setTimeout(step, 0);
+          }
+        }
+        setTimeout(step, 0);
+      }
+
+      function load() {
+        window.Astra.getCode().then(function (data) {
+          try { render(data || {}); } catch (e) { renderEmpty(); }
+        }).catch(function () {
+          renderEmpty();
+        });
+      }
+
+      function find() {
+        var q = searchEl.value;
+        if (!q) { searchEl.focus(); return; }
+        var ok = false;
+        try { ok = window.find(q, false, false, true); } catch (e) { ok = false; }
+        if (!ok) UI.toast('Не найдено: ' + q, 'error');
+      }
+
+      function copyAll() {
+        if (!rawText) return;
+        function done() { UI.toast('Код скопирован в буфер обмена'); }
+        function fallback() {
+          var ta = document.createElement('textarea');
+          ta.value = rawText;
+          ta.style.position = 'fixed';
+          ta.style.left = '-9999px';
+          document.body.appendChild(ta);
+          ta.select();
+          var ok = false;
+          try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+          document.body.removeChild(ta);
+          if (ok) done(); else UI.toast('Не удалось скопировать код', 'error');
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(rawText).then(done).catch(fallback);
+        } else {
+          fallback();
+        }
+      }
+
+      document.getElementById('btnFind').addEventListener('click', find);
+      document.getElementById('btnCopy').addEventListener('click', copyAll);
+      searchEl.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); find(); }
+        if (e.key === 'Escape') { searchEl.blur(); }
+      });
+      document.addEventListener('keydown', function (e) {
+        if ((e.ctrlKey || e.metaKey) && (e.key === 'f' || e.key === 'F')) {
+          e.preventDefault();
+          searchEl.focus();
+          searchEl.select();
+        }
+      });
+
+      window.AstraReloadCode = function () { load(); };
+      window.AstraOnSettings = function (s) { UI.applySettingsToDom(s || {}); };
+
+      window.Astra.getSettings().then(function (s) { UI.applySettingsToDom(s || {}); }).catch(function () {});
+      load();
+    })();
+  </script>
+</body>
+</html>

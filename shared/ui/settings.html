@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Настройки — Astra</title>
+  <link rel="stylesheet" href="css/astra.css">
+  <link rel="stylesheet" href="css/settings.css">
+</head>
+<body>
+  <div id="backdrop"></div>
+  <aside class="drawer" role="dialog" aria-modal="true" aria-label="Настройки и тема">
+    <header class="drawer-head">
+      <span class="ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.5.5 0 0 0 .12-.61l-1.92-3.32a.5.5 0 0 0-.59-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.49.49 0 0 0-.48-.41h-3.84a.49.49 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.5.5 0 0 0-.59.22L2.74 8.87a.5.5 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.5.5 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.5.5 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 15.6 12 3.6 3.6 0 0 1 12 15.6z"/></svg></span>
+      <div>
+        <h2>Настройки и тема</h2>
+        <p>Изменения применяются сразу</p>
+      </div>
+      <button class="close" id="btnClose" type="button" aria-label="Закрыть">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+      </button>
+    </header>
+
+    <div class="drawer-body" id="drawerBody">
+      <section class="sec">
+        <h3 class="sec-title">Темы</h3>
+        <div class="card">
+          <div class="themes" id="themeList"></div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <h3 class="sec-title">Анимированные темы</h3>
+        <div class="card">
+          <div class="themes" id="animThemeList"></div>
+          <p class="sec-hint">Живые фоны: волны, синтвейв, плазма и глубокий космос. Анимацию можно выключить в разделе «Фон новой вкладки».</p>
+        </div>
+      </section>
+
+      <section class="sec">
+        <h3 class="sec-title">Цвет акцента</h3>
+        <div class="card">
+          <div class="accents" id="accentList"></div>
+          <div class="custom-color">
+            <label for="customAccent">Свой цвет</label>
+            <span class="hex" id="accentHex">#8B5CF6</span>
+            <input class="cpick" type="color" id="customAccent" value="#8B5CF6" aria-label="Свой акцентный цвет">
+          </div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <h3 class="sec-title">Фон новой вкладки</h3>
+        <div class="card">
+          <div class="bgs" id="bgList"></div>
+          <div id="customBgBox" style="display:none">
+            <div class="img-row">
+              <button class="btn sm" id="btnPickImage" type="button" style="flex:1">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5z"/></svg>
+                Выбрать файл
+              </button>
+            </div>
+            <div class="img-row">
+              <input class="input" id="imgUrl" type="text" placeholder="или вставьте ссылку на картинку…" spellcheck="false" autocomplete="off">
+              <button class="btn sm primary" id="btnApplyImage" type="button">ОК</button>
+            </div>
+          </div>
+          <div class="opt-row" style="margin-top:8px">
+            <div class="lbl"><b>Живой фон</b><span>Звёзды и дрейфующая туманность</span></div>
+            <button class="switch" id="swAnim" role="switch" aria-checked="true" aria-label="Живой фон"></button>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <h3 class="sec-title">Интерфейс</h3>
+        <div class="card">
+          <div class="opt-row desktop-only">
+            <div class="lbl"><b>Положение вкладок</b><span>Панель вкладок на ПК</span></div>
+            <div class="seg" id="segTabs" data-key="tabPosition">
+              <button type="button" data-val="top">Сверху</button>
+              <button type="button" data-val="side">Сбоку</button>
+            </div>
+          </div>
+          <div class="opt-row desktop-only">
+            <div class="lbl"><b>Адресная строка</b><span>Где расположен омнибокс</span></div>
+            <div class="seg" id="segAddress" data-key="addressBarPosition">
+              <button type="button" data-val="top">Сверху</button>
+              <button type="button" data-val="side">Сбоку</button>
+            </div>
+          </div>
+          <div class="opt-row android-only">
+            <div class="lbl"><b>Панель управления</b><span>Сверху или снизу — для одной руки</span></div>
+            <div class="seg" id="segToolbar" data-key="toolbarPosition">
+              <button type="button" data-val="top">Сверху</button>
+              <button type="button" data-val="bottom">Снизу</button>
+            </div>
+          </div>
+          <div class="opt-row" style="display:block">
+            <div style="display:flex;align-items:center;gap:12px">
+              <div class="lbl"><b>Прозрачность стекла</b><span>Насыщенность стеклянных панелей</span></div>
+              <span class="val" id="valGlass">55%</span>
+            </div>
+            <input class="rng" type="range" id="rngGlass" min="20" max="95" step="1" value="55" aria-label="Прозрачность стекла">
+          </div>
+          <div class="opt-row" style="display:block">
+            <div style="display:flex;align-items:center;gap:12px">
+              <div class="lbl"><b>Радиус скругления</b><span>Углы карточек и панелей</span></div>
+              <span class="val" id="valRadius">16 px</span>
+            </div>
+            <input class="rng" type="range" id="rngRadius" min="8" max="26" step="1" value="16" aria-label="Радиус скругления">
+          </div>
+          <div class="opt-row desktop-only" style="display:block">
+            <div style="display:flex;align-items:center;gap:12px">
+              <div class="lbl"><b>Скругление окна</b><span>Радиус внешних углов окна на ПК</span></div>
+              <span class="val" id="valWinRadius">12 px</span>
+            </div>
+            <input class="rng" type="range" id="rngWinRadius" min="0" max="24" step="1" value="12" aria-label="Скругление окна">
+          </div>
+          <div class="opt-row desktop-only" style="display:block">
+            <div style="display:flex;align-items:center;gap:12px">
+              <div class="lbl"><b>Плотность панелей</b><span>Непрозрачность вкладок и адресной строки</span></div>
+              <span class="val" id="valChrome">92%</span>
+            </div>
+            <input class="rng" type="range" id="rngChrome" min="55" max="100" step="1" value="92" aria-label="Плотность панелей">
+          </div>
+          <div class="opt-row" style="display:block">
+            <div style="display:flex;align-items:center;gap:12px">
+              <div class="lbl"><b>Размер шрифта</b><span>Текст интерфейса браузера</span></div>
+              <span class="val" id="valFont">13 px</span>
+            </div>
+            <input class="rng" type="range" id="rngFont" min="11" max="17" step="1" value="13" aria-label="Размер шрифта">
+          </div>
+          <div class="opt-row">
+            <div class="lbl"><b>Компактный режим</b><span>Меньше отступов и элементов</span></div>
+            <button class="switch" id="swCompact" role="switch" aria-checked="false" aria-label="Компактный режим"></button>
+          </div>
+          <div class="opt-row desktop-only">
+            <div class="lbl"><b>Кнопка полного экрана</b><span>Показывать кнопку полного экрана в заголовке окна</span></div>
+            <button class="switch" id="swFullscreenBtn" role="switch" aria-checked="true" aria-label="Кнопка полного экрана"></button>
+          </div>
+          <div class="opt-row">
+            <div class="lbl"><b>Часы на стартовой</b><span>Крупные часы и дата</span></div>
+            <button class="switch" id="swClock" role="switch" aria-checked="true" aria-label="Часы"></button>
+          </div>
+          <div class="opt-row">
+            <div class="lbl"><b>Плитки быстрых ярлыков</b><span>Быстрые ярлыки на стартовой странице</span></div>
+            <button class="switch" id="swWidgets" role="switch" aria-checked="true" aria-label="Плитки"></button>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <h3 class="sec-title">Виджеты стартовой</h3>
+        <div class="card">
+          <div class="opt-row">
+            <div class="lbl"><b>Стиль часов</b><span>Как выглядят часы на стартовой</span></div>
+            <div class="seg" id="segClock" data-key="clockStyle">
+              <button type="button" data-val="minimal">Минимал</button>
+              <button type="button" data-val="digital">Цифры</button>
+              <button type="button" data-val="analog">Аналог</button>
+              <button type="button" data-val="neon">Неон</button>
+            </div>
+          </div>
+          <div class="opt-row">
+            <div class="lbl"><b>Календарь</b><span>Месячная сетка с текущим днём</span></div>
+            <button class="switch" id="swCalendar" role="switch" aria-checked="true" aria-label="Календарь"></button>
+          </div>
+          <div class="opt-row">
+            <div class="lbl"><b>Заметки</b><span>Быстрые заметки прямо на стартовой</span></div>
+            <button class="switch" id="swNotes" role="switch" aria-checked="true" aria-label="Заметки"></button>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <h3 class="sec-title">Поиск</h3>
+        <div class="card">
+          <div class="opt-row">
+            <div class="lbl"><b>Поисковая система</b><span>Для запросов из адресной строки и стартовой</span></div>
+            <div class="seg" id="segSearch" data-key="searchEngine">
+              <button type="button" data-val="yandex">Яндекс</button>
+              <button type="button" data-val="google">Google</button>
+              <button type="button" data-val="duckduckgo">DDG</button>
+              <button type="button" data-val="bing">Bing</button>
+            </div>
+          </div>
+          <div class="opt-row">
+            <div class="lbl"><b>Регион поиска</b><span>Подсказки и язык результатов (gl/hl, Accept-Language)</span></div>
+            <select class="select" id="selRegion" data-key="region">
+              <option value="auto">Авто (система)</option>
+              <option value="ru">Россия</option>
+              <option value="by">Беларусь</option>
+              <option value="kz">Казахстан</option>
+              <option value="us">США</option>
+              <option value="gb">Великобритания</option>
+              <option value="de">Германия</option>
+              <option value="fr">Франция</option>
+              <option value="tr">Турция</option>
+              <option value="ae">ОАЭ</option>
+              <option value="jp">Япония</option>
+              <option value="cn">Китай</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <h3 class="sec-title">Прокси</h3>
+        <div class="card">
+          <div class="opt-row">
+            <div class="lbl"><b>Использовать прокси</b><span>Напрямую или свой HTTP/SOCKS5 (офисная/домашняя сеть)</span></div>
+            <div class="seg" id="segProxyMode" data-key="proxyMode">
+              <button type="button" data-val="off">Нет</button>
+              <button type="button" data-val="manual">Свой</button>
+            </div>
+          </div>
+          <div id="proxyManualBox" style="display:none">
+            <div class="opt-row">
+              <div class="lbl"><b>Тип прокси</b><span>Протокол сервера</span></div>
+              <div class="seg" id="segProxyType" data-key="proxyType">
+                <button type="button" data-val="http">HTTP/HTTPS</button>
+                <button type="button" data-val="socks5">SOCKS5</button>
+              </div>
+            </div>
+            <div class="opt-row proxy-fields">
+              <input class="input" id="proxyHost" type="text" placeholder="Адрес: 10.0.0.1 или proxy.company.ru" spellcheck="false" autocomplete="off">
+              <input class="input proxy-port" id="proxyPort" type="number" min="1" max="65535" placeholder="Порт" inputmode="numeric">
+            </div>
+            <div class="opt-row proxy-fields">
+              <input class="input" id="proxyUser" type="text" placeholder="Логин (необязательно)" spellcheck="false" autocomplete="off">
+              <input class="input" id="proxyPassword" type="password" placeholder="Пароль (необязательно)" autocomplete="new-password">
+            </div>
+            <div class="opt-row" style="align-items:center;gap:10px">
+              <span class="proxy-status" id="proxyStatus">Прокси не проверялся</span>
+              <button class="btn sm" id="btnTestProxy" type="button" style="margin-left:auto">Проверить соединение</button>
+            </div>
+            <p class="sec-hint">Адрес можно вписать как <b>host:port</b> или <b>http://user:pass@host:port</b>. HTTP/HTTPS-прокси поддерживает логин и пароль; SOCKS5 — без авторизации. После смены прокси открытые веб-вкладки перезагружаются.<span class="android-only" style="display:block;margin-top:6px">На Android системный WebView поддерживает только HTTP/HTTPS-прокси без входа по логину и паролю; SOCKS5 недоступен.</span></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <h3 class="sec-title">При запуске</h3>
+        <div class="card">
+          <div class="opt-row">
+            <div class="lbl"><b>Восстанавливать вкладки</b><span>При закрытии вкладки сохраняются и открываются снова при следующем запуске</span></div>
+            <button class="switch" id="swRestoreTabs" role="switch" aria-checked="true" aria-label="Восстанавливать вкладки"></button>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <h3 class="sec-title">Время</h3>
+        <div class="card">
+          <div class="opt-row">
+            <div class="lbl"><b>Часовой пояс</b><span>Время часов и календаря на стартовой</span></div>
+            <select class="select" id="selTimezone" data-key="timezone">
+              <option value="auto">Авто (система)</option>
+              <option value="Europe/Kaliningrad">Калининград (UTC+2)</option>
+              <option value="Europe/Moscow">Москва (UTC+3)</option>
+              <option value="Europe/Samara">Самара (UTC+4)</option>
+              <option value="Asia/Yekaterinburg">Екатеринбург (UTC+5)</option>
+              <option value="Asia/Omsk">Омск (UTC+6)</option>
+              <option value="Asia/Novosibirsk">Новосибирск (UTC+7)</option>
+              <option value="Asia/Krasnoyarsk">Красноярск (UTC+7)</option>
+              <option value="Asia/Irkutsk">Иркутск (UTC+8)</option>
+              <option value="Asia/Yakutsk">Якутск (UTC+9)</option>
+              <option value="Asia/Vladivostok">Владивосток (UTC+10)</option>
+              <option value="Asia/Magadan">Магадан (UTC+11)</option>
+              <option value="Asia/Kamchatka">Камчатка (UTC+12)</option>
+              <option value="Europe/Minsk">Минск (UTC+3)</option>
+              <option value="Asia/Almaty">Алматы (UTC+5)</option>
+              <option value="Europe/London">Лондон (UTC+0)</option>
+              <option value="Europe/Berlin">Берлин (UTC+1)</option>
+              <option value="Europe/Paris">Париж (UTC+1)</option>
+              <option value="Europe/Istanbul">Стамбул (UTC+3)</option>
+              <option value="Asia/Dubai">Дубай (UTC+4)</option>
+              <option value="Asia/Tokyo">Токио (UTC+9)</option>
+              <option value="Asia/Shanghai">Шанхай (UTC+8)</option>
+              <option value="America/New_York">Нью-Йорк (UTC−5)</option>
+              <option value="America/Los_Angeles">Лос-Анджелес (UTC−8)</option>
+            </select>
+          </div>
+          <div class="opt-row">
+            <div class="lbl"><b>Текущее время</b><span id="tzNow">—</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <h3 class="sec-title">Производительность</h3>
+        <div class="card">
+          <div class="opt-row">
+            <div class="lbl"><b>Игровой режим</b><span>Меньше RAM в фоне: заморозка вкладок, очистка памяти и отключение живого фона</span></div>
+            <button class="switch" id="swGame" role="switch" aria-checked="false" aria-label="Игровой режим"></button>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <h3 class="sec-title">Приватность</h3>
+        <div class="card">
+          <div class="opt-row">
+            <div class="lbl"><b>Защита от слежки</b><span id="trackerInfo">Заблокировано трекеров: 0</span></div>
+            <button class="switch" id="swTracker" role="switch" aria-checked="true" aria-label="Защита от слежки"></button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <footer class="drawer-foot">
+      <button class="btn danger" id="btnReset" type="button">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.65 6.35A7.95 7.95 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"/></svg>
+        Сбросить
+      </button>
+      <button class="btn primary" id="btnDone" type="button">Готово</button>
+    </footer>
+  </aside>
+
+  <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+  <script src="js/bridge.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/settings.js"></script>
+</body>
+</html>

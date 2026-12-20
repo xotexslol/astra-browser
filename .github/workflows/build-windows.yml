@@ -1,0 +1,65 @@
+name: Build Windows EXE
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - "desktop/**"
+      - "shared/**"
+      - "tools/**"
+      - ".github/workflows/build-windows.yml"
+  pull_request:
+    paths:
+      - "desktop/**"
+      - "shared/**"
+      - "tools/**"
+      - ".github/workflows/build-windows.yml"
+  workflow_dispatch:
+  workflow_call:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: desktop/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r desktop/requirements.txt
+
+      - name: Generate icon
+        run: python tools/make_icon.py
+
+      - name: Build EXE (PyInstaller)
+        working-directory: desktop
+        run: python -m PyInstaller --noconfirm --clean --distpath ../dist/windows --workpath ../build/pyinstaller astra.spec
+
+      - name: Smoke test packaged EXE
+        run: |
+          $env:QT_QPA_PLATFORM = "offscreen"
+          $env:ASTRA_DATA_DIR = Join-Path $env:RUNNER_TEMP "astra-data"
+          $env:ASTRA_SELFTEST_OUT = Join-Path $env:RUNNER_TEMP "astra-selftest.json"
+          $p = Start-Process -FilePath "dist/windows/AstraBrowser.exe" -ArgumentList "--selftest" -PassThru
+          if (-not $p.WaitForExit(300000)) { $p.Kill(); throw "EXE selftest timeout" }
+          Get-Content $env:ASTRA_SELFTEST_OUT -Encoding UTF8
+          $res = Get-Content $env:ASTRA_SELFTEST_OUT -Raw -Encoding UTF8 | ConvertFrom-Json
+          if (-not $res.ok) { throw "EXE selftest failed" }
+
+      - name: Upload EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AstraBrowser-windows-exe
+          path: dist/windows/AstraBrowser.exe
+          if-no-files-found: error

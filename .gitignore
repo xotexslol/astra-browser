@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.pyc
+desktop/build/
+desktop/dist/
+
+# Android / Gradle
+android/.gradle/
+android/local.properties
+android/build/
+android/app/build/
+android/captures/
+*.iml
+.idea/
+
+# Сборки
+build/
+dist/
+
+# Сгенерировано задачей syncSharedUi
+android/app/src/main/assets/ui/
+
