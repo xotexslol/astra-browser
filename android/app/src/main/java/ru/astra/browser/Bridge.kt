@@ -14,7 +14,7 @@ class Bridge(private val activity: MainActivity, private val tab: WebTab?, priva
     var kind: String = kind
 
     private fun allowed(): Boolean =
-        kind == "newtab" || kind == "history" || kind == "bookmarks" || kind == "settings" || kind == "code" || kind == "notes"
+        kind == "newtab" || kind == "history" || kind == "bookmarks" || kind == "settings" || kind == "code" || kind == "notes" || kind == "ai"
 
     private fun parse(payload: String?): JSONObject {
         if (payload.isNullOrBlank()) return JSONObject()
@@ -107,8 +107,10 @@ class Bridge(private val activity: MainActivity, private val tab: WebTab?, priva
     @JavascriptInterface
     fun openPage(payload: String?): String {
         if (allowed()) {
-            val page = parse(payload).optString("page", "")
-            activity.runOnUiThread { activity.bridgeOpenPage(page) }
+            val o = parse(payload)
+            val page = o.optString("page", "")
+            val q = o.optString("q", "")
+            activity.runOnUiThread { activity.bridgeOpenPage(page, q) }
         }
         return "ok"
     }
@@ -160,6 +162,24 @@ class Bridge(private val activity: MainActivity, private val tab: WebTab?, priva
     fun testProxy(payload: String?): String {
         if (!allowed()) return "{}"
         return activity.testProxySync()
+    }
+
+    // ---------- Astra AI: стартовый запрос и загрузка страниц ----------
+    @JavascriptInterface
+    fun getAiQuery(payload: String?): String {
+        if (!allowed() || kind != "ai") return "{\"q\":\"\"}"
+        return JSONObject().put("q", tab?.aiQuery ?: "").toString()
+    }
+
+    @JavascriptInterface
+    fun fetchUrl(payload: String?): String {
+        if (!allowed()) return "{}"
+        val o = parse(payload)
+        val url = o.optString("url", "").trim()
+        val id = o.optString("id", "")
+        val timeout = o.optInt("timeout", 9000)
+        val maxBytes = o.optInt("maxBytes", 1200000)
+        return activity.aiFetch(webView, url, id, timeout, maxBytes)
     }
 }
 

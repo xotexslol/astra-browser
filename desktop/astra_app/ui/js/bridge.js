@@ -137,6 +137,70 @@
     return v === undefined || v === null ? '' : String(v);
   }
 
+  /* ---------- Фоновые HTTP-запросы Astra AI ----------
+     Нативный мост отвечает сразу объектом {ok:null, pending:true, id}, а готовый
+     результат приходит позже вызовом window.AstraOnFetch({id, ok, status, body, ...}).
+     fetchUrl() возвращает Promise, который резолвится именно финальным ответом. */
+  var fetchSeq = 0;
+  var fetchWaiters = {};
+
+  window.AstraOnFetch = function (res) {
+    try {
+      if (!res || typeof res !== 'object') return;
+      var w = null;
+      if (res.id && fetchWaiters[res.id]) {
+        w = fetchWaiters[res.id];
+        delete fetchWaiters[res.id];
+      } else {
+        var keys = Object.keys(fetchWaiters);
+        if (keys.length === 1) {
+          w = fetchWaiters[keys[0]];
+          delete fetchWaiters[keys[0]];
+        }
+      }
+      if (w) {
+        clearTimeout(w.timer);
+        w.resolve(res);
+      }
+    } catch (e) { /* ignore */ }
+  };
+
+  function fetchUrlAsync(o) {
+    o = o || {};
+    var url = String(o.url || '');
+    return new Promise(function (resolve) {
+      if (!url) {
+        resolve({ ok: false, status: 0, url: '', finalUrl: '', body: '', error: 'Пустой адрес' });
+        return;
+      }
+      var id = 'f' + (++fetchSeq);
+      var payload = { url: url, timeout: o.timeout || 9000, maxBytes: o.maxBytes || 900000, id: id };
+      var finished = false;
+      var timer = null;
+      function finish(res) {
+        if (finished) return;
+        finished = true;
+        if (timer) clearTimeout(timer);
+        try { delete fetchWaiters[id]; } catch (e) {}
+        resolve(res || { ok: false, status: 0, url: url, finalUrl: url, body: '', error: 'Нет ответа' });
+      }
+      var waitMs = Math.max(3500, Number(o.timeout || 9000) + 3000);
+      timer = setTimeout(function () {
+        finish({ ok: false, status: 0, url: url, finalUrl: url, body: '', error: 'Превышено время ожидания' });
+      }, waitMs);
+      fetchWaiters[id] = { resolve: finish, timer: timer };
+      call('fetchUrl', payload).then(function (res) {
+        res = parseJson(res, {});
+        if (!res) return;
+        if (res.pending === true) return;              // ждём AstraOnFetch
+        if (res.id && res.body !== undefined) { finish(res); return; }
+        if (res.ok === false && (res.error || res.status === 0)) { finish(res); }
+      }).catch(function (e) {
+        finish({ ok: false, status: 0, url: url, finalUrl: url, body: '', error: String((e && e.message) || e) });
+      });
+    });
+  }
+
   window.Astra = {
     call: call,
     _status: function () { return { started: started, ready: ready, qobject: !!qobject, transport: !!(window.qt && window.qt.webChannelTransport), pending: pending.length }; },
@@ -152,13 +216,15 @@
     getBookmarks: function () { return call('getBookmarks', {}).then(function (s) { return parseJson(s, []); }); },
     removeBookmark: function (entry) { return call('removeBookmark', { id: field(entry, 'id') }).then(function (s) { return parseJson(s, []); }); },
     openUrl: function (u) { return call('openUrl', { url: fieldText(u, 'url') }); },
-    openPage: function (p) { return call('openPage', { page: fieldText(p, 'page') }); },
+    openPage: function (p) { return call('openPage', { page: fieldText(p, 'page'), q: fieldText(p, 'q') }); },
     search: function (q) { return call('search', { q: fieldText(q, 'q') }); },
     pickImage: function () { return call('pickImage', {}); },
     closePanel: function () { return call('closePanel', {}); },
     toast: function (m) { return call('toast', { msg: fieldText(m, 'msg') }); },
     dataChanged: function () { return call('dataChanged', {}); },
     getCode: function () { return call('getCode', {}).then(function (s) { return parseJson(s, {}); }); },
-    testProxy: function () { return call('testProxy', {}).then(function (s) { return parseJson(s, {}); }); }
+    testProxy: function () { return call('testProxy', {}).then(function (s) { return parseJson(s, {}); }); },
+    fetchUrl: fetchUrlAsync,
+    getAiQuery: function () { return call('getAiQuery', {}).then(function (s) { return parseJson(s, {}); }); }
   };
 })();

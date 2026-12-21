@@ -78,11 +78,11 @@ class MainActivity : Activity() {
 
     private val INTERNAL_FILES = mapOf(
         "newtab" to "newtab.html", "history" to "history.html", "bookmarks" to "bookmarks.html",
-        "code" to "code.html", "notes" to "notes.html"
+        "code" to "code.html", "notes" to "notes.html", "ai" to "ai.html"
     )
     private val INTERNAL_TITLES = mapOf(
         "newtab" to "Новая вкладка", "history" to "История", "bookmarks" to "Закладки",
-        "code" to "Просмотр кода", "notes" to "Заметки"
+        "code" to "Просмотр кода", "notes" to "Заметки", "ai" to "Astra AI"
     )
     }
 
@@ -1046,6 +1046,7 @@ class MainActivity : Activity() {
         drawer.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(MATCH, dp(6)) })
 
         drawer.addView(drawerItem("plus", "Новая вкладка", null, accentIcon = true) { newTab(kind = "newtab", activate = true) })
+        drawer.addView(drawerItem("ai", "Astra AI — ответы из интернета", null, accentIcon = true) { openAi("") })
         drawer.addView(drawerItem("forward", "Вперёд", null, accentIcon = false) { goForward() })
         drawer.addView(drawerItem("home", "Домой", null, accentIcon = false) { goHome() })
         drawer.addView(drawerItem("star", "Добавить в закладки", null, accentIcon = false) { toggleBookmark() })
@@ -1865,11 +1866,176 @@ class MainActivity : Activity() {
         }
     }
 
-    fun bridgeOpenPage(page: String) {
+    fun bridgeOpenPage(page: String, query: String = "") {
         when (page) {
             "settings" -> showSettingsPanel()
+            "ai" -> openAi(query)
             "newtab", "history", "bookmarks" -> openInternalSmart(page)
         }
+    }
+
+    /** Открывает страницу Astra AI, передавая ей стартовый запрос. */
+    private fun openAi(query: String) {
+        val q = query.trim()
+        val cur = current
+        if (cur != null && (cur.internal == "newtab" || cur.internal == "ai")) {
+            cur.aiQuery = q
+            openInternal(cur, "ai")
+            if (q.isNotEmpty()) {
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                    try {
+                        cur.webView.evaluateJavascript(
+                            "window.AstraSetQuery && window.AstraSetQuery(" + JSONObject.quote(q) + ")", null
+                        )
+                    } catch (_: Exception) {
+                    }
+                }, 350)
+            }
+        } else {
+            val tab = newTab(kind = "ai", activate = true)
+            tab.aiQuery = q
+            if (q.isNotEmpty()) {
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                    try {
+                        tab.webView.evaluateJavascript(
+                            "window.AstraSetQuery && window.AstraSetQuery(" + JSONObject.quote(q) + ")", null
+                        )
+                    } catch (_: Exception) {
+                    }
+                }, 350)
+            }
+        }
+    }
+
+    // =====================================================================
+    //  Astra AI: фоновая загрузка страниц для поиска ответов
+    // =====================================================================
+    private val aiHttpPool: java.util.concurrent.ExecutorService = java.util.concurrent.Executors.newFixedThreadPool(4)
+
+    private fun isPrivateHost(host: String): Boolean {
+        val h = host.trim().lowercase().trim('[', ']')
+        if (h.isEmpty()) return true
+        if (h == "localhost" || h.endsWith(".local") || h.endsWith(".localhost")) return true
+        if (h == "::1" || h == "::" || h == "0:0:0:0:0:0:0:1") return true
+        if (h.startsWith("fc") || h.startsWith("fd") || h.startsWith("fe80:") || h.startsWith("::ffff:127.")) return true
+        if (!h.contains(":")) {
+            val parts = h.split(".")
+            if (parts.size == 4 && parts.all { it.isNotEmpty() && it.all(Char::isDigit) }) {
+                val a = parts[0].toIntOrNull() ?: 0
+                val b = parts[1].toIntOrNull() ?: 0
+                if (a == 127 || a == 10 || a == 0 || a == 169 && b == 254) return true
+                if (a == 192 && b == 168) return true
+                if (a == 172 && b in 16..31) return true
+                if (a == 100 && b in 64..127) return true
+            }
+        }
+        return false
+    }
+
+    private fun charsetOf(contentType: String?, raw: ByteArray): java.nio.charset.Charset {
+        var name = ""
+        val m = Regex("charset\\s*=\\s*[\"']?([\\w-]+)", RegexOption.IGNORE_CASE).find(contentType ?: "")
+        if (m != null) name = m.groupValues[1].lowercase()
+        if (name.isEmpty()) {
+            val head = String(raw, 0, minOf(raw.size, 4096), java.nio.charset.Charset.forName("ISO-8859-1"))
+            val m2 = Regex("charset\\s*=\\s*[\"']?([\\w-]+)", RegexOption.IGNORE_CASE).find(head)
+            if (m2 != null) name = m2.groupValues[1].lowercase()
+        }
+        val mapped = when (name) {
+            "", "utf-8", "utf8" -> "UTF-8"
+            "windows-1251", "win-1251", "cp-1251" -> "windows-1251"
+            "koi8-r" -> "KOI8-R"
+            "windows-1252" -> "windows-1252"
+            "iso-8859-5" -> "ISO-8859-5"
+            else -> name
+        }
+        return try {
+            java.nio.charset.Charset.forName(mapped)
+        } catch (_: Exception) {
+            java.nio.charset.Charset.forName("UTF-8")
+        }
+    }
+
+    fun aiFetch(wv: WebView, url: String, id: String, timeoutMs: Int, maxBytes: Int): String {
+        if (url.isEmpty()) {
+            return JSONObject().put("ok", false).put("id", id).put("error", "Пустой адрес").toString()
+        }
+        val settings = settingsStore.snapshot(0)
+        aiHttpPool.execute {
+            val result = JSONObject()
+            result.put("ok", false)
+            result.put("id", id)
+            result.put("status", 0)
+            result.put("url", url)
+            result.put("reqUrl", url)
+            result.put("finalUrl", url)
+            result.put("body", "")
+            result.put("error", "")
+            try {
+                val uri = Uri.parse(url)
+                val scheme = (uri.scheme ?: "").lowercase()
+                val host = uri.host ?: ""
+                if ((scheme != "http" && scheme != "https") || host.isEmpty()) throw IllegalArgumentException("Допустимы только http/https адреса")
+                if (isPrivateHost(host)) throw IllegalArgumentException("Локальные адреса недоступны")
+                val timeout = timeoutMs.coerceIn(2000, 30000)
+                val limit = maxBytes.coerceIn(4096, 2400000)
+                val pmode = settings.optString("proxyMode", "off")
+                val ptype = settings.optString("proxyType", "http")
+                val phost = settings.optString("proxyHost", "").trim()
+                val pport = settings.optInt("proxyPort", 0)
+                val conn: java.net.HttpURLConnection
+                if (pmode == "manual" && ptype != "socks5" && phost.isNotEmpty() && pport in 1..65535) {
+                    val proxy = java.net.Proxy(java.net.Proxy.Type.HTTP, java.net.InetSocketAddress(phost, pport))
+                    conn = java.net.URL(url).openConnection(proxy) as java.net.HttpURLConnection
+                } else {
+                    conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                }
+                conn.connectTimeout = timeout
+                conn.readTimeout = timeout
+                conn.instanceFollowRedirects = true
+                conn.requestMethod = "GET"
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36 AstraAI/1.0")
+                conn.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8")
+                conn.setRequestProperty("Accept-Language", "ru-RU,ru;q=0.9,en;q=0.7")
+                conn.setRequestProperty("Accept-Encoding", "identity")
+                val status = conn.responseCode
+                result.put("status", status)
+                result.put("finalUrl", conn.url.toString())
+                val stream = if (status in 200..299) conn.inputStream else conn.errorStream
+                val bytes = java.io.ByteArrayOutputStream()
+                if (stream != null) {
+                    stream.use { inp ->
+                        val buf = ByteArray(16384)
+                        var total = 0
+                        while (total < limit) {
+                            val n = inp.read(buf)
+                            if (n <= 0) break
+                            val take = minOf(n, limit - total)
+                            if (take > 0) {
+                                bytes.write(buf, 0, take)
+                                total += take
+                            }
+                        }
+                    }
+                }
+                val raw = bytes.toByteArray()
+                val cs = charsetOf(conn.contentType, raw)
+                result.put("body", String(raw, cs))
+                result.put("ok", status in 200..299)
+                if (status !in 200..299) result.put("error", "HTTP $status")
+                conn.disconnect()
+            } catch (e: Exception) {
+                result.put("error", (e.message ?: e.javaClass.simpleName).take(160))
+            }
+            val js = "(function(){var r=" + result.toString() + ";if(window.AstraOnFetch)window.AstraOnFetch(r);})()"
+            runOnUiThread {
+                try {
+                    wv.evaluateJavascript(js, null)
+                } catch (_: Exception) {
+                }
+            }
+        }
+        return JSONObject().put("ok", JSONObject.NULL).put("pending", true).put("id", id).put("url", url).toString()
     }
 
     fun bridgeSearch(query: String) {

@@ -8,7 +8,7 @@ import threading
 import time
 import uuid
 
-from PySide6.QtCore import QEasingCurve, QEvent, QPoint, QPropertyAnimation, QRect, QSize, Qt, QTimer, QUrl
+from PySide6.QtCore import QEasingCurve, QEvent, QObject, QPoint, QPropertyAnimation, QRect, QSize, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QColor, QIcon, QKeySequence, QRegion, QShortcut
 from PySide6.QtNetwork import QNetworkProxy, QNetworkProxyQuery, QNetworkProxyFactory
 from PySide6.QtWebChannel import QWebChannel
@@ -82,8 +82,9 @@ INTERNAL_PAGES = {
     "history": ("history.html", "История"),
     "bookmarks": ("bookmarks.html", "Закладки"),
     "code": ("code.html", "Просмотр кода"),
+    "ai": ("ai.html", "Astra AI"),
 }
-INTERNAL_ICONS = {"newtab": "logo", "history": "history", "bookmarks": "bookmarks", "code": "code"}
+INTERNAL_ICONS = {"newtab": "logo", "history": "history", "bookmarks": "bookmarks", "code": "code", "ai": "ai"}
 
 
 def ui_dir() -> str:
@@ -144,6 +145,8 @@ class Tab:
 
 
 class MainWindow(QWidget):
+    aiFetchDone = Signal(object)
+
     def __init__(self, store, settings_store, profile, blocker, data_dir):
         super().__init__()
         self.store = store
@@ -344,6 +347,7 @@ class MainWindow(QWidget):
         dl.setContentsMargins(6, 10, 6, 10)
         dl.setSpacing(6)
         self._add_dock_btn(dl, "newtab", "plus", "Новая вкладка (Ctrl+T)", lambda: self.create_tab(internal="newtab"))
+        self._add_dock_btn(dl, "ai", "ai", "Astra AI — ответы из интернета (Ctrl+I)", lambda: self.open_internal_smart("ai"))
         self._add_dock_btn(dl, "history", "history", "История (Ctrl+H)", lambda: self.open_internal_smart("history"))
         self._add_dock_btn(dl, "bookmarks", "bookmarks", "Закладки", lambda: self.open_internal_smart("bookmarks"))
         self._add_dock_btn(dl, "limiter", "gauge", "Ограничитель ресурсов", self.toggle_limiter_panel)
@@ -653,6 +657,7 @@ class MainWindow(QWidget):
         self._shortcut("Alt+Right", self.go_forward)
         self._shortcut("Ctrl+D", self.toggle_bookmark)
         self._shortcut("Ctrl+U", self.view_page_source)
+        self._shortcut("Ctrl+I", lambda: self.open_internal_smart("ai"))
         self._shortcut("Ctrl+H", lambda: self.open_internal_smart("history"))
         self._shortcut("Ctrl+J", lambda: self.open_internal_smart("bookmarks"))
         self._shortcut("Ctrl+Shift+T", self.reopen_closed_tab)
@@ -1297,12 +1302,16 @@ class MainWindow(QWidget):
         tab.url = ""
         tab.title = title
         tab.loading = False
+        if not hasattr(tab, "ai_query"):
+            tab.ai_query = ""
         tab.btn.set_title(title)
         tab.btn.set_icon(QIcon(render_pixmap(INTERNAL_ICONS[page], self.settings["accent"], 16)))
         set_local_mode(tab.view.page(), True)
         self.attach_channel(tab, page)
         if page == "code":
             page_path = self._ensure_code_page() or os.path.join(ui_dir(), filename)
+        elif page == "ai":
+            page_path = self._ensure_page_file("ai.html") or os.path.join(ui_dir(), filename)
         else:
             page_path = os.path.join(ui_dir(), filename)
         tab.view.load(QUrl.fromLocalFile(page_path))
@@ -1380,12 +1389,25 @@ class MainWindow(QWidget):
         if tab is not None:
             self.navigate_internal(tab, "newtab")
 
-    def open_internal_smart(self, page):
+    def open_internal_smart(self, page, query=""):
         tab = self.current_tab()
-        if tab is not None and tab.internal == "newtab":
+        if tab is not None and (tab.internal == "newtab" or tab.internal == page):
             self.navigate_internal(tab, page)
         else:
-            self.create_tab(internal=page)
+            tab = self.create_tab(internal=page)
+        if page == "ai":
+            tab.ai_query = str(query or "")
+            if str(query or "").strip():
+                js = "window.AstraSetQuery && window.AstraSetQuery(%s);" % json.dumps(str(query), ensure_ascii=False)
+                QTimer.singleShot(350, lambda t=tab, j=js: self._run_js_safe_any(t.view, j))
+        return tab
+
+    def _run_js_safe_any(self, view, js, tab=None):
+        try:
+            if view is not None and view.parent() is not None:
+                view.page().runJavaScript(js)
+        except Exception:
+            pass
 
     def zoom_step(self, delta):
         tab = self.current_tab()
@@ -1879,6 +1901,92 @@ class MainWindow(QWidget):
         }
 
     # =====================================================================
+    #  Astra AI: фоновая загрузка страниц для поиска ответов
+    # =====================================================================
+    def _ai_queue_init(self):
+        if not hasattr(self, "_ai_fetch_queue"):
+            self._ai_fetch_queue = []
+            self._ai_fetch_lock = threading.Lock()
+            self._ai_pool = None
+            # Сигнал из фонового потока безопасно доставляется в GUI-поток (QueuedConnection)
+            self.aiFetchDone.connect(self._ai_item_deliver)
+
+    def bridge_ai_fetch(self, payload, view=None):
+        """Асинхронный GET для Astra AI: результат приходит в JS через window.AstraOnFetch(res)."""
+        from . import ai_net
+
+        self._ai_queue_init()
+        try:
+            data = json.loads(payload) if isinstance(payload, str) and payload.strip() else (payload or {})
+        except Exception:
+            data = {}
+        if not isinstance(data, dict):
+            data = {}
+        url = str(data.get("url") or "").strip()
+        req_id = str(data.get("id") or "")
+        if not url:
+            return json.dumps({"ok": False, "id": req_id, "error": "Пустой адрес"}, ensure_ascii=False)
+        try:
+            timeout = float(data.get("timeout") or ai_net.TIMEOUT)
+        except Exception:
+            timeout = ai_net.TIMEOUT
+        try:
+            max_bytes = int(data.get("maxBytes") or ai_net.MAX_BYTES)
+        except Exception:
+            max_bytes = ai_net.MAX_BYTES
+        settings = dict(self.settings)
+        try:
+            if self._ai_pool is None:
+                from concurrent.futures import ThreadPoolExecutor
+                self._ai_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="astra-ai")
+        except Exception:
+            self._ai_pool = None
+
+        def job():
+            try:
+                res = ai_net.fetch_url(url, timeout=timeout, max_bytes=max_bytes, settings=settings)
+            except Exception as exc:
+                res = {"ok": False, "status": 0, "url": url, "finalUrl": url, "body": "", "error": str(exc)[:160]}
+            res["id"] = req_id
+            res["reqUrl"] = url
+            try:
+                self.aiFetchDone.emit((view, res))
+            except Exception:
+                pass
+
+        try:
+            if self._ai_pool is not None:
+                self._ai_pool.submit(job)
+            else:
+                threading.Thread(target=job, daemon=True).start()
+        except Exception:
+            res = {"ok": False, "id": req_id, "status": 0, "url": url, "finalUrl": url, "body": "", "error": "Не удалось запустить запрос"}
+            self._ai_item_deliver((view, res))
+        return json.dumps({"ok": None, "pending": True, "id": req_id, "url": url}, ensure_ascii=False)
+
+    def _ai_item_deliver(self, item):
+        """Слоты Qt: приходит из фонового потока через сигнал (QueuedConnection)."""
+        try:
+            view, res = item
+        except Exception:
+            return
+        self._deliver_ai_result(view, res)
+
+    def _deliver_ai_result(self, view, res):
+        try:
+            if view is None or view.parent() is None:
+                return
+            js = "window.AstraOnFetch && window.AstraOnFetch(%s);" % json.dumps(res, ensure_ascii=False)
+            view.page().runJavaScript(js)
+        except Exception:
+            pass
+
+    def bridge_get_ai_query(self, view):
+        tab = self._tab_for_view(view)
+        q = getattr(tab, "ai_query", "") if tab is not None else ""
+        return {"q": str(q or "")}
+
+    # =====================================================================
     #  Маршрутизация вызовов из UI (bridge)
     # =====================================================================
     def route_open(self, view, url):
@@ -1899,9 +2007,20 @@ class MainWindow(QWidget):
             return
         self.navigate_url(tab, urls.search_url(query, self._search_engine(), self._region()))
 
-    def route_open_page(self, view, page):
+    def route_open_page(self, view, page, query=""):
         if page == "settings":
             self.open_settings_drawer()
+            return
+        if page == "ai":
+            tab = self._tab_for_view(view) or self.current_tab()
+            if tab is not None and tab.internal not in ("newtab", "ai"):
+                tab = self.create_tab(internal="ai")
+                self.navigate_internal(tab, "ai")
+            elif tab is None:
+                tab = self.create_tab(internal="ai")
+            elif tab.internal != "ai":
+                self.navigate_internal(tab, "ai")
+            tab.ai_query = str(query or "")
             return
         if page in INTERNAL_PAGES:
             tab = self._tab_for_view(view) or self.current_tab()

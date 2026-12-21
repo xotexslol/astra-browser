@@ -21,6 +21,8 @@ class WebTab(val id: Long) {
     var hasBridge: Boolean = false
     /** JSON исходного кода страницы для вкладки «Просмотр кода». */
     var codeData: String? = null
+    /** Стартовый запрос для страницы Astra AI. */
+    var aiQuery: String = ""
     /** Идентификатор группы вкладок ("" — без группы). */
     var group: String = ""
 }

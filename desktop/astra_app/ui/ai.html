@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Astra AI — ответы из интернета</title>
+  <link rel="stylesheet" href="css/astra.css">
+  <link rel="stylesheet" href="css/pages.css">
+  <link rel="stylesheet" href="css/ai.css">
+</head>
+<body class="ai-page">
+  <div class="ai-wrap">
+    <header class="ai-head">
+      <div class="ai-brand">
+        <span class="ai-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.5 4.5L18 8l-4.5 1.5L12 14l-1.5-4.5L6 8l4.5-1.5zM19 14l.9 2.7 2.7.9-2.7.9L19 21.2l-.9-2.7-2.7-.9 2.7-.9zM5 15l.7 2.1 2.1.7-2.1.7L5 20.5l-.7-2.1-2.1-.7 2.1-.7z"/></svg>
+        </span>
+        <div class="ai-titles">
+          <h1>Astra <span>AI</span></h1>
+          <p>Собственная нейросеть ищет ответы в интернете и указывает источники</p>
+        </div>
+        <span class="ai-badge" id="aiModelBadge" title="Локальная нейросеть ранжирования AstraRanker">AstraRanker · локально</span>
+      </div>
+
+      <form class="ai-search" id="aiForm" autocomplete="off">
+        <svg class="ai-s-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></svg>
+        <input id="aiInput" type="text" placeholder="Задайте вопрос — например, «Что такое фотосинтез?»" aria-label="Вопрос для Astra AI" spellcheck="false" autocapitalize="off">
+        <button type="submit" class="ai-go" id="aiGo" title="Найти ответ" aria-label="Найти ответ">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 11h12.17l-5.59-5.59L12 4l8 8-8 8-1.41-1.41L16.17 13H4z"/></svg>
+        </button>
+      </form>
+
+      <div class="ai-chips" id="aiChips">
+        <button type="button" class="ai-chip" data-q="Что такое фотосинтез?">Что такое фотосинтез?</button>
+        <button type="button" class="ai-chip" data-q="Столица Австралии">Столица Австралии</button>
+        <button type="button" class="ai-chip" data-q="Кто написал «Войну и мир»?">Кто написал «Войну и мир»?</button>
+        <button type="button" class="ai-chip" data-q="Высота Эвереста">Высота Эвереста</button>
+        <button type="button" class="ai-chip" data-q="Скорость света">Скорость света</button>
+      </div>
+    </header>
+
+    <section class="ai-stage" id="aiStage" aria-live="polite">
+      <div class="ai-status" id="aiStatus" hidden>
+        <div class="ai-status-head">
+          <span class="ai-pulse"></span>
+          <span id="aiStatusText">Ищу в интернете…</span>
+        </div>
+        <ol class="ai-steps" id="aiSteps"></ol>
+      </div>
+
+      <article class="ai-answer" id="aiAnswer" hidden>
+        <div class="ai-answer-head">
+          <div class="ai-answer-title">
+            <span class="ai-spark">✦</span>
+            <span>Ответ Astra AI</span>
+          </div>
+          <span class="ai-meta" id="aiMeta"></span>
+        </div>
+        <div class="ai-answer-body" id="aiAnswerBody"></div>
+        <div class="ai-answer-foot">
+          <button type="button" class="btn sm" id="aiOpenSearch">Открыть в поиске</button>
+          <button type="button" class="btn sm ghost" id="aiCopy">Копировать ответ</button>
+          <button type="button" class="btn sm ghost" id="aiAgain">Спросить ещё</button>
+        </div>
+      </article>
+
+      <section class="ai-sources" id="aiSources" hidden>
+        <h2 class="ai-sec">Источники</h2>
+        <div class="ai-source-list" id="aiSourceList"></div>
+      </section>
+
+      <section class="ai-explore" id="aiExplore" hidden>
+        <h2 class="ai-sec">Ещё результаты поиска</h2>
+        <div class="ai-results" id="aiResults"></div>
+      </section>
+
+      <div class="ai-error" id="aiError" hidden>
+        <div class="ai-error-title">Не получилось получить ответ</div>
+        <div class="ai-error-text" id="aiErrorText"></div>
+      </div>
+
+      <section class="ai-intro" id="aiIntro">
+        <div class="ai-intro-grid">
+          <div class="ai-intro-card">
+            <div class="ai-intro-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.5 4.5L18 8l-4.5 1.5L12 14l-1.5-4.5L6 8l4.5-1.5z"/></svg></div>
+            <h3>Ищет в интернете</h3>
+            <p>Обращается к DuckDuckGo, Википедии и карточкам знаний, а если нужно — читает страницы из топа выдачи.</p>
+          </div>
+          <div class="ai-intro-card">
+            <div class="ai-intro-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4z"/></svg></div>
+            <h3>Своя нейросеть</h3>
+            <p>Модель AstraRanker (17→12→1) обучена на открытых данных и прямо на устройстве оценивает релевантность источников: сеть не нужна, данные никуда не отправляются.</p>
+          </div>
+          <div class="ai-intro-card">
+            <div class="ai-intro-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-2h2v2zm1.1-5.2-.9.6c-.7.5-1.2 1-1.2 2.1h-2v-.5c0-1.4.7-2.4 1.7-3.1l.8-.5c.6-.4.9-.9.9-1.4 0-.9-.7-1.6-1.6-1.6-.9 0-1.6.6-1.6 1.6H8.2C8.2 7.1 9.9 5.6 12 5.6s3.8 1.5 3.8 3.5c0 1.4-.7 2.3-1.7 2.7z"/></svg></div>
+            <h3>Отвечает кратко</h3>
+            <p>Выделяет главное из найденного, собирает ответ и всегда показывает ссылки на первоисточники.</p>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <footer class="ai-foot">
+      <span>Astra AI работает локально: поиск идёт напрямую с вашего устройства, без сторонних API-ключей.</span>
+    </footer>
+  </div>
+
+  <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+  <script src="js/bridge.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/ai-ranker.js"></script>
+  <script src="js/ai-engine.js"></script>
+  <script src="js/ai.js"></script>
+</body>
+</html>

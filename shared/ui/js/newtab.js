@@ -106,6 +106,7 @@
   var form = document.getElementById('searchForm');
   var input = document.getElementById('searchInput');
   var engineBtn = document.getElementById('engineBtn');
+  var askAiBtn = document.getElementById('askAiBtn');
 
   function refreshEngineLabel() {
     engineBtn.textContent = ENGINE_LABEL[state.searchEngine] || 'Яндекс';
@@ -121,6 +122,21 @@
     }).catch(function () {
       UI.toast('Не удалось выполнить поиск', 'error');
     });
+  });
+
+  /* Astra AI: передаём вопрос нейросети — она откроет страницу ответов */
+  function askAi() {
+    var q = input.value.trim();
+    if (!q) { input.focus(); UI.toast('Напишите вопрос для Astra AI'); return; }
+    window.Astra.openPage({ page: 'ai', q: q }).then(function () {
+      if (input) { input.value = ''; input.blur(); }
+    }).catch(function () {
+      UI.toast('Не удалось открыть Astra AI', 'error');
+    });
+  }
+  if (askAiBtn) askAiBtn.addEventListener('click', askAi);
+  input.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); askAi(); }
   });
 
   engineBtn.addEventListener('click', function () {
@@ -312,6 +328,8 @@
   document.getElementById('openSettings').addEventListener('click', function () { window.Astra.openPage({ page: 'settings' }); });
   document.getElementById('linkHistory').addEventListener('click', function (e) { e.preventDefault(); window.Astra.openPage({ page: 'history' }); });
   document.getElementById('linkBookmarks').addEventListener('click', function (e) { e.preventDefault(); window.Astra.openPage({ page: 'bookmarks' }); });
+  var linkAi = document.getElementById('linkAi');
+  if (linkAi) linkAi.addEventListener('click', function (e) { e.preventDefault(); window.Astra.openPage({ page: 'ai' }); });
 
   /* ---------- Фон и анимация туманности ---------- */
   var bgEl = document.getElementById('bg');

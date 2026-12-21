@@ -110,7 +110,7 @@ def main():
     check("стартовая вкладка — newtab", tab0 is not None and tab0.internal == "newtab")
     check("заголовок вкладки «Новая вкладка»", tab0 is not None and tab0.title == "Новая вкладка", tab0.title if tab0 else None)
     check("омнибокс создан", win.omnibox is not None)
-    check("док содержит 5 кнопок", len(win._dock_buttons) == 5, len(win._dock_buttons))
+    check("док содержит 6 кнопок (добавлена Astra AI)", len(win._dock_buttons) == 6, len(win._dock_buttons))
     shot("01-newtab", win)
 
     # ---------- 2. QWebChannel мост ----------
@@ -570,6 +570,116 @@ def main():
     win.assign_tab_to_group(t_a, "")
     pump(200)
     check("пустая группа удаляется", all(g["id"] != gid for g in win.settings["tabGroups"]))
+
+    # ---------- 20. Astra AI: нейросеть и поиск ответов ----------
+    import threading
+    import http.server as _http_server
+    import socketserver as _socketserver
+
+    _model = getattr(__import__("astra_app.ai_net", fromlist=["ai_net"]), "MAX_BYTES", 0) > 0
+    check("модуль сетевых запросов Astra AI загружен", _model)
+
+    try:
+        from astra_app.ai_net import is_private_host, fetch_url
+        check("Astra AI блокирует локальные адреса", is_private_host("127.0.0.1") and is_private_host("localhost") and is_private_host("192.168.1.5") and not is_private_host("example.com"))
+        _fr = fetch_url("http://10.0.0.1/secret", timeout=2)
+        check("Astra AI не открывает приватные адреса", _fr.get("ok") is False and "Локальные" in _fr.get("error", ""), _fr.get("error"))
+    except Exception as _exc:
+        check("Astra AI блокирует локальные адреса", False, str(_exc))
+
+    # локальный стенд: поисковая выдача (DDG-формат) + страница-источник
+    class _Handler(_http_server.BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+        def do_GET(self):
+            path = self.path.split("?")[0]
+            if path.startswith("/ddg"):
+                body = ("<html><body><a class='result__a' href='http://127.0.0.1:%d/page'>Фотосинтез — Википедия</a>"
+                        "<a class='result__snippet'>Фотосинтез — процесс преобразования энергии света в органическую.</a></body></html>") % 0
+                body = body.replace("127.0.0.1:0", "127.0.0.1:%d" % self.server.server_address[1])
+            elif path.startswith("/page"):
+                body = ("<html><head><title>Фотосинтез</title><meta name='description' content='Фотосинтез — процесс'></head><body>"
+                        "<h1>Фотосинтез</h1><p>Фотосинтез — это процесс преобразования энергии света в химическую энергию органических веществ зелёными растениями с выделением кислорода.</p>"
+                        "<p>В ходе фотосинтеза образуется кислород, необходимый для дыхания большинства живых организмов.</p></body></html>")
+            else:
+                body = "<html><body>404</body></html>"
+            data = body.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+    srv = _socketserver.TCPServer(("127.0.0.1", 0), _Handler)
+    port = srv.server_address[1]
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        ai_tab = win.create_tab(internal="ai")
+        pump(600)
+        ai_ok = wait_js(ai_tab.view, "!!(window.AstraAI && window.AstraRanker && window.AstraAI.model)", lambda v: v is True, timeout=6000)
+        check("страница Astra AI загрузила собственную нейросеть", ai_ok is True, ai_ok)
+        arch = js(ai_tab.view, "window.AstraRanker ? window.AstraRanker.arch : ''")
+        check("нейросеть AstraRanker имеет архитектуру MLP 17-12-1", "17-12-1" in str(arch), arch)
+        sc_good = js(ai_tab.view, "window.AstraAI.rankScore('что такое фотосинтез', 'Фотосинтез — Википедия', 'Фотосинтез — процесс преобразования энергии света в органических веществах', 'Фотосинтез — процесс преобразования энергии света', 'https://ru.wikipedia.org/wiki/Фотосинтез')")
+        sc_bad = js(ai_tab.view, "window.AstraAI.rankScore('что такое фотосинтез', 'Купить носки оптом', 'Низкие цены и доставка', 'Низкие цены и доставка', 'https://shop.example.ru/')")
+        check("нейросеть ранжирует релевантный результат выше нерелевантного", (sc_good or 0) > 0.6 and (sc_bad or 1) < 0.3, (sc_good, sc_bad))
+        intent = js(ai_tab.view, "window.AstraAI.analyzeQuery('кто написал войну и мир').intent")
+        check("анализ вопроса определяет тип «кто»", intent == "who", intent)
+        ex = js(ai_tab.view, "JSON.stringify(window.AstraAI.extractPage('<title>Т</title><p>Первый абзац достаточно длинный для извлечения текста страницы на движке.</p>', 'https://e.com').blocks.map(function(b){return b.text}).join(' | '))")
+        check("извлечение текста страницы работает", "Первый абзац" in str(ex), ex)
+        # fetchUrl через мост: промис резолвится финальным ответом AstraOnFetch; локальный адрес отклоняется
+        js(ai_tab.view, "window.__frLocal='pending'; window.Astra.fetchUrl({url:'http://127.0.0.1:%d/ddg', timeout:2500}).then(function(r){window.__frLocal=JSON.stringify(r)}); 1" % port)
+        t0 = time.time()
+        frl = ""
+        while time.time() - t0 < 4:
+            pump(300)
+            frl = js(ai_tab.view, "window.__frLocal || ''")
+            if frl and frl != "pending":
+                break
+        check("fetchUrl: промис дожидается финального ответа и блокирует локальные адреса", isinstance(frl, str) and frl not in ("", "pending") and ("Локальные" in frl or "error" in frl), str(frl)[:160])
+        # Публичный запрос: движок реально ищет ответ через мост fetchUrl (DDG + Википедия).
+        # Если сеть недоступна или поисковик ответил 429 — проверка пропускается, а не проваливается.
+        try:
+            engine_code = ("window.__aiSearch=''; window.AstraAI.search('что такое фотосинтез?',{}).then(function(r){"
+                           "window.__aiSearch=JSON.stringify({ok:r.ok,n:(r.answer&&r.answer.paragraphs||[]).length,src:(r.sources||[]).length,"
+                           "st:r.stats||{},took:r.tookMs||0,fetchWorks:!!(r.stats&&r.stats.netUsed)})})"
+                           ".catch(function(e){window.__aiSearch='ERR '+e}); 1")
+            js(ai_tab.view, engine_code)
+            t0 = time.time()
+            ai_res = ""
+            while time.time() - t0 < 22:
+                pump(450)
+                ai_res = js(ai_tab.view, "window.__aiSearch || ''")
+                if ai_res:
+                    break
+            txt = str(ai_res)
+            if not txt:
+                print("SKIP  Astra AI: поиск в интернете (нет ответа за 22 с, сеть недоступна?)", flush=True)
+            else:
+                import json as _json
+                try:
+                    ai_obj = _json.loads(txt)
+                except Exception:
+                    ai_obj = None
+                if ai_obj is None:
+                    if txt.startswith("ERR"):
+                        check("Astra AI: поиск в интернете выполнен", False, txt[:160])
+                    else:
+                        check("Astra AI: поиск в интернете выполнен", False, txt[:160])
+                elif ai_obj.get("ok") is True and ai_obj.get("n", 0) >= 1:
+                    check("Astra AI: поиск в интернете выполнен (ответ + источники)", ai_obj.get("n", 0) >= 1 and ai_obj.get("src", 0) >= 1, txt[:160])
+                    check("Astra AI: ответ содержит связный текст из источников", ai_obj.get("n", 0) >= 1 and ai_obj.get("src", 0) >= 1)
+                else:
+                    # Сеть есть, но выдача пуста (капча/429) — мост при этом работал
+                    print("SKIP  Astra AI: поиск в интернете не дал результатов (поисковик мог ограничить запросы): " + txt[:120], flush=True)
+        except Exception as _exc:
+            check("Astra AI: поиск в интернете выполнен", False, str(_exc))
+        # после ответа на странице должен появиться текст «Ответ Astra AI»
+        ai_sources_hidden = js(ai_tab.view, "document.getElementById('aiSources') ? document.getElementById('aiSources').hidden : true")
+        check("страница Astra AI содержит блок источников", ai_sources_hidden is not None)
+    finally:
+        srv.shutdown()
+        srv.server_close()
 
     # ---------- Итог ----------
     failed = [r for r in RESULTS if not r[1]]

@@ -164,6 +164,21 @@ body.hide-clock .clock { display: none; }
   box-shadow: 0 6px 22px -8px var(--accent-glow);
   transition: transform 0.3s var(--ease), box-shadow 0.3s var(--ease);
 }
+.search .ai-btn {
+  height: 40px; padding: 0 14px 0 11px; border-radius: 999px; flex: none; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 7px;
+  border: 1px solid rgba(var(--accent-rgb), 0.55);
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.28), rgba(var(--accent-rgb), 0.12));
+  color: var(--text); font-size: 12.5px; font-weight: 650; white-space: nowrap;
+  transition: all 0.3s var(--ease);
+}
+.search .ai-btn svg { width: 17px; height: 17px; color: var(--accent); }
+.search .ai-btn:hover { background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.55), rgba(var(--accent-rgb), 0.25)); border-color: var(--accent); box-shadow: 0 0 20px -6px var(--accent-glow); transform: translateY(-1px); }
+.search .ai-btn:active { transform: scale(0.96); }
+@media (max-width: 560px) {
+  .search .ai-btn span { display: none; }
+  .search .ai-btn { padding: 0 11px; }
+}
 .search .go:hover { transform: scale(1.06); box-shadow: 0 8px 28px -6px var(--accent-glow); }
 .search .go:active { transform: scale(0.94); }
 .search .go svg { width: 18px; height: 18px; }

@@ -23,7 +23,7 @@ class AstraBridge(QObject):
         self.page_kind = page_kind
 
     def _safe(self):
-        return self.page_kind in ("newtab", "history", "bookmarks", "settings", "notes", "code")
+        return self.page_kind in ("newtab", "history", "bookmarks", "settings", "notes", "code", "ai")
 
     # ---------- Настройки ----------
     @Slot(str, result=str)
@@ -146,7 +146,8 @@ class AstraBridge(QObject):
     def openPage(self, payload):
         if self._safe():
             try:
-                self.c.route_open_page(self.view, str(_j(payload).get("page", "")))
+                data = _j(payload)
+                self.c.route_open_page(self.view, str(data.get("page", "")), str(data.get("q", "")))
             except Exception:
                 pass
         return "ok"
@@ -212,3 +213,22 @@ class AstraBridge(QObject):
             except Exception:
                 return json.dumps({"ok": False, "message": "Ошибка проверки"}, ensure_ascii=False)
         return "{}"
+
+    # ---------- Astra AI: загрузка страниц для поиска ответов ----------
+    @Slot(str, result=str)
+    def fetchUrl(self, payload):
+        if not self._safe():
+            return json.dumps({"ok": False, "error": "Недоступно на этой странице"}, ensure_ascii=False)
+        try:
+            return self.c.bridge_ai_fetch(payload, self.view)
+        except Exception:
+            return json.dumps({"ok": False, "error": "Ошибка загрузки"}, ensure_ascii=False)
+
+    @Slot(str, result=str)
+    def getAiQuery(self, payload=""):
+        if self.page_kind != "ai":
+            return "{}"
+        try:
+            return json.dumps(self.c.bridge_get_ai_query(self.view), ensure_ascii=False)
+        except Exception:
+            return '{"q": ""}'
